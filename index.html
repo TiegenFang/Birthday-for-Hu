@@ -1,0 +1,1340 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#20131b">
+  <meta name="description" content="给胡小胡的一页月光玫瑰生日祝福。">
+  <title>生日快乐，胡小胡 · 月光玫瑰</title>
+  <style>
+    /*
+      Design assumptions
+      - 生日主角：胡小胡；视觉方向：月光玫瑰。
+      - 交互是一场一次性的点亮仪式：点亮蜡烛、粒子绽放、祝福揭幕。
+      - 使用项目内真实肖像 fig/xiaohu.jpg；不依赖 CDN、框架或自动播放音频。
+      - 这是移动端优先的单文件页面，宽屏只改变构图，不改变叙事顺序。
+    */
+
+    :root {
+      color-scheme: dark;
+      --ink: #20131b;
+      --ink-deep: #160d13;
+      --ink-soft: #2b1822;
+      --rose: #d68a98;
+      --rose-light: #f2c7c4;
+      --rose-dim: #9e5f72;
+      --moon: #f3ead9;
+      --moon-dim: #d9c9bb;
+      --gold: #e8be7d;
+      --gold-light: #ffe2a5;
+      --cream: #fff7ed;
+      --muted: #c6aeb2;
+      --line: rgba(255, 239, 222, 0.18);
+      --display: Georgia, "Songti SC", "STSong", "SimSun", serif;
+      --body: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+      --expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      min-width: 320px;
+      background: var(--ink);
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      background: var(--ink);
+      color: var(--cream);
+      font-family: var(--body);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    button,
+    [role="button"] {
+      font: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus-visible,
+    [role="button"]:focus-visible {
+      outline: 2px solid var(--gold-light);
+      outline-offset: 6px;
+    }
+
+    .page-shell {
+      position: relative;
+      isolation: isolate;
+      min-height: 100svh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 77% 12%, rgba(213, 123, 137, 0.13), transparent 24rem),
+        radial-gradient(circle at 12% 75%, rgba(197, 129, 101, 0.08), transparent 19rem),
+        var(--ink);
+      background-position: 0 0, 100% 100%, 0 0;
+      background-size: 118% 118%, 126% 126%, auto;
+      animation: background-breathe 18s ease-in-out infinite alternate;
+    }
+
+    .page-shell::before {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.45), transparent 80%);
+      content: "";
+      opacity: 0.24;
+      pointer-events: none;
+    }
+
+    .page-shell::after {
+      position: absolute;
+      top: -8rem;
+      right: -8rem;
+      z-index: -1;
+      width: 22rem;
+      height: 22rem;
+      border: 1px solid rgba(247, 223, 206, 0.08);
+      border-radius: 50%;
+      box-shadow: 0 0 0 30px rgba(247, 223, 206, 0.025), 0 0 0 70px rgba(247, 223, 206, 0.018);
+      content: "";
+      pointer-events: none;
+      animation: moon-drift 16s ease-in-out infinite alternate;
+    }
+
+    .page-shell.is-awake::after {
+      border-color: rgba(247, 223, 206, 0.18);
+      box-shadow: 0 0 0 30px rgba(247, 223, 206, 0.05), 0 0 0 70px rgba(247, 223, 206, 0.028), 0 0 90px rgba(226, 133, 151, 0.18);
+    }
+
+    #particleCanvas {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      mix-blend-mode: screen;
+      opacity: 0.94;
+    }
+
+    .background-field {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .background-field::before,
+    .background-field::after {
+      position: absolute;
+      top: 14%;
+      right: 9%;
+      width: min(56vw, 370px);
+      aspect-ratio: 1;
+      border: 1px solid rgba(247, 223, 206, 0.1);
+      border-radius: 50%;
+      content: "";
+      opacity: 0.72;
+      transform: rotate(-18deg) scale(1);
+      animation: background-orbit 18s ease-in-out infinite alternate;
+    }
+
+    .background-field::after {
+      top: 21%;
+      right: 15%;
+      width: min(42vw, 280px);
+      border-color: rgba(232, 190, 125, 0.07);
+      transform: rotate(21deg) scale(0.82);
+      animation-delay: -5s;
+      animation-duration: 13s;
+    }
+
+    .background-field__mote {
+      position: absolute;
+      top: var(--y);
+      left: var(--x);
+      width: var(--size);
+      height: var(--size);
+      border-radius: 50%;
+      background: var(--mote-color, var(--gold-light));
+      box-shadow: 0 0 calc(var(--size) * 2.5) var(--mote-color, var(--gold-light));
+      opacity: 0.18;
+      transform: translate3d(0, 0, 0) scale(0.7);
+      animation: sky-mote var(--duration) var(--delay) ease-in-out infinite alternate;
+    }
+
+    .background-field__mote--soft {
+      opacity: 0.1;
+      filter: blur(2px);
+    }
+
+    .background-field__mote--bright {
+      opacity: 0.42;
+    }
+
+    .page-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      width: min(100%, 1120px);
+      min-height: 100svh;
+      margin: 0 auto;
+      padding: max(24px, env(safe-area-inset-top)) clamp(22px, 6vw, 72px) max(24px, env(safe-area-inset-bottom));
+    }
+
+    .masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      color: var(--moon-dim);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      line-height: 1.3;
+      text-transform: uppercase;
+    }
+
+    .masthead__brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--rose-light);
+    }
+
+    .masthead__dot,
+    .eyebrow__dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 5px rgba(232, 190, 125, 0.11), 0 0 16px rgba(255, 221, 159, 0.56);
+    }
+
+    .masthead__note {
+      text-align: right;
+      opacity: 0.7;
+    }
+
+    .hero {
+      display: grid;
+      flex: 1;
+      align-items: center;
+      gap: clamp(30px, 7vw, 66px);
+      padding: clamp(28px, 7vh, 72px) 0 clamp(8px, 3vh, 28px);
+    }
+
+    .hero__visual {
+      display: grid;
+      place-items: center;
+      min-height: 280px;
+      animation: rise-in 1.2s var(--expo) both;
+    }
+
+    .portrait-wrap {
+      position: relative;
+      width: min(72vw, 310px);
+      aspect-ratio: 0.79;
+      isolation: isolate;
+    }
+
+    .portrait-wrap::before {
+      position: absolute;
+      top: 5%;
+      left: 50%;
+      width: 118%;
+      aspect-ratio: 1;
+      border: 1px solid rgba(243, 234, 217, 0.34);
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(243, 234, 217, 0.18) 0 23%, rgba(243, 234, 217, 0.05) 24% 38%, transparent 39% 100%);
+      box-shadow: 0 0 72px rgba(245, 215, 182, 0.12);
+      content: "";
+      transform: translateX(-50%);
+      z-index: -1;
+    }
+
+    .portrait-wrap::after {
+      position: absolute;
+      right: -7%;
+      bottom: 3%;
+      width: 36px;
+      height: 36px;
+      border: 1px solid rgba(231, 185, 123, 0.62);
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 7px rgba(231, 185, 123, 0.05), 0 0 20px rgba(231, 185, 123, 0.22);
+      content: "";
+      opacity: 0.9;
+    }
+
+    .portrait-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      border: 1px solid rgba(255, 241, 228, 0.52);
+      border-radius: 49% 51% 47% 53% / 42% 40% 60% 58%;
+      background: #eee4dc;
+      box-shadow: 0 28px 64px rgba(7, 3, 7, 0.38), 0 0 0 10px rgba(255, 238, 219, 0.035);
+      transform: rotate(-2.4deg);
+    }
+
+    .portrait-frame::before {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: linear-gradient(140deg, rgba(255,255,255,0.18), transparent 34%, transparent 70%, rgba(109, 46, 70, 0.18));
+      content: "";
+      pointer-events: none;
+    }
+
+    .portrait-frame::after {
+      position: absolute;
+      right: 8%;
+      bottom: 8%;
+      left: 8%;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.34);
+      content: "";
+      opacity: 0.45;
+    }
+
+    .portrait-frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 50% 28%;
+      filter: saturate(0.88) contrast(1.03);
+    }
+
+    .portrait-label {
+      position: absolute;
+      bottom: -19px;
+      left: 50%;
+      z-index: 2;
+      color: var(--moon-dim);
+      font-size: 9px;
+      letter-spacing: 0.24em;
+      white-space: nowrap;
+      text-transform: uppercase;
+      transform: translateX(-50%) rotate(-2.4deg);
+    }
+
+    .hero__copy {
+      max-width: 590px;
+      margin: 0 auto;
+      text-align: center;
+      animation: copy-in 1.05s 120ms var(--expo) both;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      margin: 0 0 17px;
+      color: var(--rose-light);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      line-height: 1.4;
+      text-transform: uppercase;
+    }
+
+    .hero__copy h1 {
+      max-width: 700px;
+      margin: 0;
+      color: var(--cream);
+      font-family: var(--display);
+      font-size: clamp(3rem, 14vw, 7rem);
+      font-weight: 400;
+      letter-spacing: -0.07em;
+      line-height: 0.96;
+      text-wrap: balance;
+    }
+
+    .hero__copy h1 em {
+      display: block;
+      color: var(--rose-light);
+      font-style: normal;
+    }
+
+    .hero__lede {
+      max-width: 390px;
+      margin: 22px auto 0;
+      color: var(--muted);
+      font-size: 14px;
+      letter-spacing: 0.03em;
+      line-height: 1.9;
+      text-wrap: pretty;
+    }
+
+    .ritual {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      min-width: 0;
+      animation: ritual-in 1.1s 220ms var(--expo) both;
+    }
+
+    .ritual__label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: var(--gold);
+      font-size: 9px;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+    }
+
+    .ritual__label::before,
+    .ritual__label::after {
+      width: 28px;
+      height: 1px;
+      background: var(--line);
+      content: "";
+    }
+
+    .ritual__prompt {
+      min-height: 24px;
+      margin: 13px 0 3px;
+      color: var(--moon-dim);
+      font-family: var(--display);
+      font-size: 16px;
+      text-align: center;
+      transition: color 600ms var(--expo);
+    }
+
+    .cake-trigger {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      place-items: end center;
+      width: min(76vw, 238px);
+      height: 188px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      transform: translateY(0);
+      transition: transform 500ms var(--overshoot), filter 500ms var(--expo);
+    }
+
+    .cake-trigger::after {
+      position: absolute;
+      bottom: 45px;
+      left: 50%;
+      z-index: -1;
+      width: 185px;
+      height: 138px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 203, 126, 0.34) 0, rgba(225, 126, 132, 0.12) 34%, transparent 72%);
+      content: "";
+      filter: blur(12px);
+      opacity: 0.16;
+      transform: translateX(-50%) scale(0.78);
+      transition: opacity 700ms var(--expo), transform 900ms var(--overshoot);
+    }
+
+    .ignition-burst {
+      position: absolute;
+      inset: 20px 0 28px;
+      z-index: 3;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .ignition-burst__spark {
+      position: absolute;
+      top: 43%;
+      left: 50%;
+      width: var(--size, 5px);
+      height: var(--size, 5px);
+      border-radius: 50%;
+      background: var(--spark-color, var(--gold-light));
+      box-shadow: 0 0 10px 2px var(--spark-color, var(--gold-light));
+      opacity: 0;
+      transform: translate3d(-50%, -50%, 0) scale(0.2);
+    }
+
+    .ignition-burst__spark--diamond {
+      border-radius: 2px;
+      transform: translate3d(-50%, -50%, 0) rotate(45deg) scale(0.2);
+    }
+
+    .is-awake .ignition-burst {
+      opacity: 1;
+    }
+
+    .is-awake .ignition-burst__spark {
+      animation: ignition-fly 1.55s var(--delay) var(--expo) both;
+    }
+
+    .is-awake .cake-trigger::after {
+      opacity: 0.92;
+      transform: translateX(-50%) scale(1.08);
+      animation: candle-aura 1.6s ease-in-out infinite alternate;
+    }
+
+    .cake-trigger:hover {
+      filter: brightness(1.08);
+      transform: translateY(-5px);
+    }
+
+    .cake-trigger:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .cake-trigger::before {
+      position: absolute;
+      bottom: 3px;
+      left: 50%;
+      width: 220px;
+      height: 31px;
+      border: 1px solid rgba(232, 190, 125, 0.26);
+      border-radius: 50%;
+      background: rgba(232, 190, 125, 0.07);
+      box-shadow: 0 0 46px rgba(232, 190, 125, 0.18), inset 0 0 20px rgba(232, 190, 125, 0.05);
+      content: "";
+      transform: translateX(-50%);
+    }
+
+    .cake {
+      position: relative;
+      z-index: 1;
+      width: 196px;
+      height: 169px;
+      transform: translateY(-6px);
+    }
+
+    .cake__shadow {
+      position: absolute;
+      bottom: 17px;
+      left: 50%;
+      width: 179px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(12, 5, 10, 0.35);
+      filter: blur(7px);
+      transform: translateX(-50%);
+    }
+
+    .cake__base,
+    .cake__middle,
+    .cake__top,
+    .cake__icing {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .cake__base {
+      bottom: 21px;
+      width: 182px;
+      height: 64px;
+      border: 1px solid rgba(255, 228, 198, 0.42);
+      border-radius: 12px 12px 22px 22px;
+      background: linear-gradient(90deg, #9a5167 0%, #bf7180 48%, #85425c 100%);
+      box-shadow: inset 0 13px 0 rgba(255, 226, 199, 0.1), inset 0 -10px 0 rgba(71, 25, 44, 0.18), 0 14px 20px rgba(9, 3, 8, 0.2);
+    }
+
+    .cake__base::before,
+    .cake__base::after {
+      position: absolute;
+      top: 20px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--gold-light);
+      box-shadow: 0 18px 0 rgba(255, 226, 165, 0.65);
+      content: "";
+      opacity: 0.7;
+    }
+
+    .cake__base::before { left: 31px; }
+    .cake__base::after { right: 31px; top: 28px; }
+
+    .cake__middle {
+      bottom: 70px;
+      width: 157px;
+      height: 47px;
+      border: 1px solid rgba(255, 236, 216, 0.45);
+      border-radius: 14px 14px 18px 18px;
+      background: linear-gradient(90deg, #e6a4a0, #f1b8aa 50%, #ce7f88);
+      box-shadow: inset 0 8px 0 rgba(255, 245, 226, 0.28), inset 0 -8px 0 rgba(148, 62, 81, 0.13);
+    }
+
+    .cake__middle::before {
+      position: absolute;
+      right: 28px;
+      bottom: 9px;
+      left: 28px;
+      height: 1px;
+      background: rgba(123, 53, 69, 0.24);
+      box-shadow: 0 -10px 0 rgba(255, 238, 219, 0.24);
+      content: "";
+    }
+
+    .cake__top {
+      bottom: 107px;
+      width: 140px;
+      height: 37px;
+      border: 1px solid rgba(255, 245, 226, 0.56);
+      border-radius: 50%;
+      background: #f7d8c2;
+      box-shadow: inset 0 -9px 0 rgba(201, 104, 112, 0.13), 0 4px 0 rgba(101, 35, 56, 0.13);
+    }
+
+    .cake__icing {
+      bottom: 98px;
+      z-index: 2;
+      width: 147px;
+      height: 25px;
+      border-radius: 50%;
+      background: var(--cream);
+      box-shadow: 0 4px 0 rgba(226, 164, 151, 0.4);
+    }
+
+    .cake__icing::before,
+    .cake__icing::after {
+      position: absolute;
+      bottom: -13px;
+      width: 13px;
+      height: 22px;
+      border-radius: 0 0 10px 10px;
+      background: var(--cream);
+      content: "";
+    }
+
+    .cake__icing::before { left: 25px; }
+    .cake__icing::after { right: 29px; height: 16px; }
+
+    .cake__berry {
+      position: absolute;
+      top: 5px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--rose-dim);
+      box-shadow: 0 0 0 3px rgba(158, 95, 114, 0.12);
+    }
+
+    .cake__berry--one { left: 46px; }
+    .cake__berry--two { right: 46px; top: 10px; }
+    .cake__berry--three { left: 50%; top: 16px; transform: translateX(-50%); }
+
+    .candle {
+      position: absolute;
+      bottom: 126px;
+      z-index: 3;
+      width: 10px;
+      height: 34px;
+      border: 1px solid rgba(255, 241, 214, 0.42);
+      border-radius: 5px 5px 2px 2px;
+      background: repeating-linear-gradient(125deg, #f8d7b7 0 4px, #d88791 4px 7px);
+      box-shadow: 0 3px 0 rgba(96, 37, 54, 0.18);
+    }
+
+    .candle--one { left: 62px; transform: rotate(-6deg); }
+    .candle--two { left: 93px; bottom: 133px; height: 40px; }
+    .candle--three { right: 61px; transform: rotate(6deg); }
+
+    .flame {
+      position: absolute;
+      top: -19px;
+      left: 50%;
+      width: 13px;
+      height: 19px;
+      border-radius: 80% 20% 65% 35%;
+      background: var(--gold-light);
+      box-shadow: 0 0 11px 4px rgba(255, 198, 108, 0.48), 0 0 28px 8px rgba(234, 142, 83, 0.24);
+      opacity: 0.12;
+      transform: translateX(-50%) rotate(45deg) scale(0.6);
+      transition: opacity 700ms var(--expo), transform 700ms var(--overshoot);
+      will-change: transform, opacity, filter;
+    }
+
+    .flame::before {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: var(--gold-light);
+      box-shadow: 0 0 8px 2px rgba(255, 214, 133, 0.62);
+      content: "";
+      opacity: 0;
+      transform: translateX(-50%) scale(0.3);
+    }
+
+    .flame::after {
+      position: absolute;
+      top: 6px;
+      left: 4px;
+      width: 5px;
+      height: 8px;
+      border-radius: 80% 20% 65% 35%;
+      background: #fff8df;
+      content: "";
+    }
+
+    .is-awake .flame {
+      opacity: 1;
+      transform: translateX(-50%) rotate(45deg) scale(1);
+      animation: flame-flicker 1.15s ease-in-out infinite alternate;
+    }
+
+    .is-awake .flame::before {
+      opacity: 1;
+      animation: flame-spark 1.25s var(--expo) infinite;
+    }
+
+    .ritual__action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-width: 190px;
+      min-height: 50px;
+      margin-top: 3px;
+      padding: 13px 19px;
+      border: 1px solid rgba(255, 221, 175, 0.48);
+      border-radius: 999px;
+      background: rgba(255, 233, 211, 0.07);
+      color: var(--cream);
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      box-shadow: 0 9px 28px rgba(0, 0, 0, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+      transition: background 500ms var(--expo), border-color 500ms var(--expo), transform 500ms var(--overshoot), box-shadow 500ms var(--expo);
+    }
+
+    .ritual__action:hover {
+      border-color: rgba(255, 221, 175, 0.8);
+      background: rgba(255, 233, 211, 0.13);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.2), 0 0 28px rgba(232, 190, 125, 0.1);
+      transform: translateY(-3px);
+    }
+
+    .ritual__action:active { transform: translateY(1px) scale(0.98); }
+
+    .button-label { font-size: 13px; }
+
+    .button-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 0 5px rgba(232, 190, 125, 0.1), 0 0 14px rgba(255, 221, 159, 0.48);
+      transition: background 500ms var(--expo), box-shadow 500ms var(--expo);
+    }
+
+    .is-awake .button-dot {
+      background: var(--rose-light);
+      box-shadow: 0 0 0 5px rgba(242, 199, 196, 0.1), 0 0 14px rgba(242, 199, 196, 0.48);
+    }
+
+    .wish-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      width: min(100%, 460px);
+      max-height: 0;
+      margin: 0 auto;
+      opacity: 0;
+      overflow: hidden;
+      transform: translateY(12px);
+      transition: grid-template-rows 900ms var(--expo), max-height 900ms var(--expo), opacity 550ms var(--expo), transform 900ms var(--expo), margin-top 900ms var(--expo);
+    }
+
+    .wish-panel__inner {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .wish-panel.is-visible {
+      grid-template-rows: 1fr;
+      max-height: 190px;
+      margin-top: 26px;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .wish-panel--pulse .wish-panel__quote {
+      animation: wish-pulse 700ms var(--overshoot);
+    }
+
+    .wish-panel__line {
+      width: 38px;
+      height: 1px;
+      margin: 0 auto 17px;
+      background: var(--gold);
+      box-shadow: 0 0 12px rgba(232, 190, 125, 0.4);
+    }
+
+    .wish-panel__quote {
+      margin: 0;
+      color: var(--moon);
+      font-family: var(--display);
+      font-size: clamp(19px, 5vw, 25px);
+      letter-spacing: -0.02em;
+      line-height: 1.7;
+      text-align: center;
+      text-wrap: pretty;
+    }
+
+    .wish-panel__signature {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .footer-mark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding-top: 28px;
+      color: rgba(243, 234, 217, 0.44);
+      font-size: 9px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+
+    .rose-mark {
+      position: relative;
+      width: 14px;
+      height: 14px;
+    }
+
+    .rose-mark span {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      width: 7px;
+      height: 10px;
+      border: 1px solid rgba(242, 199, 196, 0.75);
+      border-radius: 80% 20% 65% 35%;
+      transform-origin: 50% 85%;
+    }
+
+    .rose-mark span:nth-child(1) { transform: rotate(0deg); }
+    .rose-mark span:nth-child(2) { transform: rotate(72deg); }
+    .rose-mark span:nth-child(3) { transform: rotate(144deg); }
+    .rose-mark span:nth-child(4) { transform: rotate(216deg); }
+    .rose-mark span:nth-child(5) { transform: rotate(288deg); }
+
+    .status-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @keyframes rise-in {
+      from { opacity: 0; transform: translateY(26px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes copy-in {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes ritual-in {
+      from { opacity: 0; transform: translateY(22px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes flame-flicker {
+      0% { filter: brightness(0.92); transform: translateX(-50%) rotate(42deg) scale(0.96); }
+      100% { filter: brightness(1.16); transform: translateX(-50%) rotate(49deg) scale(1.08); }
+    }
+
+    @keyframes flame-spark {
+      0%, 22% { opacity: 0; transform: translate(-50%, 5px) scale(0.3); }
+      42% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+      78%, 100% { opacity: 0; transform: translate(-50%, -16px) scale(0.18); }
+    }
+
+    @keyframes candle-aura {
+      0% { filter: blur(12px); opacity: 0.68; }
+      100% { filter: blur(18px); opacity: 1; }
+    }
+
+    @keyframes background-breathe {
+      0% { background-position: 0 0, 100% 100%, 0 0; }
+      100% { background-position: 12% 8%, 88% 92%, 0 0; }
+    }
+
+    @keyframes moon-drift {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(-18px, 14px, 0) scale(1.04); }
+    }
+
+    @keyframes background-orbit {
+      0% { transform: rotate(-18deg) translate3d(0, 0, 0) scale(1); }
+      100% { transform: rotate(-8deg) translate3d(-18px, 22px, 0) scale(1.06); }
+    }
+
+    @keyframes sky-mote {
+      0% { opacity: 0.12; transform: translate3d(-10px, 8px, 0) scale(0.62); }
+      45% { opacity: 0.72; transform: translate3d(8px, -16px, 0) scale(1); }
+      100% { opacity: 0.2; transform: translate3d(23px, 12px, 0) scale(0.72); }
+    }
+
+    @keyframes ignition-fly {
+      0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.2) rotate(0deg); }
+      13% { opacity: 1; }
+      100% { opacity: 0; transform: translate3d(calc(-50% + var(--x)), calc(-50% + var(--y)), 0) scale(1) rotate(var(--turn)); }
+    }
+
+    @keyframes wish-pulse {
+      0% { opacity: 0.7; transform: scale(0.98); }
+      62% { opacity: 1; transform: scale(1.02); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @media (min-width: 760px) {
+      .page-content { padding-right: clamp(38px, 6vw, 92px); padding-left: clamp(38px, 6vw, 92px); }
+
+      .hero {
+        grid-template-columns: minmax(270px, 0.86fr) minmax(360px, 1.14fr);
+        grid-template-rows: auto auto;
+        gap: 28px clamp(42px, 7vw, 100px);
+      }
+
+      .hero__visual {
+        grid-row: 1 / span 2;
+        min-height: 440px;
+      }
+
+      .portrait-wrap { width: min(32vw, 350px); }
+
+      .hero__copy { align-self: end; margin: 0; text-align: left; }
+      .hero__copy h1 { font-size: clamp(4rem, 7.6vw, 7.1rem); }
+      .hero__lede { margin-left: 0; }
+
+      .ritual { align-self: start; justify-items: start; }
+      .ritual__label { margin-left: 0; }
+      .ritual__prompt { text-align: left; }
+      .wish-panel { margin-left: 0; }
+      .wish-panel__quote,
+      .wish-panel__signature { text-align: left; }
+      .wish-panel__line { margin-left: 0; }
+      .footer-mark { justify-content: flex-end; }
+    }
+
+    @media (max-height: 720px) and (max-width: 759px) {
+      .page-content { padding-top: max(16px, env(safe-area-inset-top)); }
+      .hero { gap: 19px; padding-top: 24px; }
+      .hero__visual { min-height: 228px; }
+      .portrait-wrap { width: min(53vw, 224px); }
+      .hero__copy h1 { font-size: clamp(2.75rem, 12vw, 4.25rem); }
+      .hero__lede { margin-top: 12px; font-size: 12px; }
+      .cake-trigger { height: 150px; transform: scale(0.86) translateY(-7px); }
+      .cake-trigger:hover { transform: scale(0.86) translateY(-12px); }
+      .ritual__prompt { margin-top: 6px; }
+      .ritual__action { min-height: 46px; }
+      .footer-mark { padding-top: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell" id="pageShell">
+    <div class="background-field" aria-hidden="true">
+      <span class="background-field__mote background-field__mote--bright" style="--x: 9%; --y: 16%; --size: 5px; --duration: 8s; --delay: -2s; --mote-color: #f7e9d3;"></span>
+      <span class="background-field__mote background-field__mote--soft" style="--x: 18%; --y: 31%; --size: 12px; --duration: 12s; --delay: -7s; --mote-color: #d8788d;"></span>
+      <span class="background-field__mote" style="--x: 32%; --y: 11%; --size: 3px; --duration: 9s; --delay: -4s; --mote-color: #e8be7d;"></span>
+      <span class="background-field__mote background-field__mote--bright" style="--x: 62%; --y: 18%; --size: 4px; --duration: 7s; --delay: -5s; --mote-color: #f2c7c4;"></span>
+      <span class="background-field__mote background-field__mote--soft" style="--x: 84%; --y: 28%; --size: 17px; --duration: 15s; --delay: -9s; --mote-color: #b97170;"></span>
+      <span class="background-field__mote" style="--x: 72%; --y: 39%; --size: 3px; --duration: 10s; --delay: -1s; --mote-color: #ffe2a5;"></span>
+      <span class="background-field__mote background-field__mote--bright" style="--x: 12%; --y: 55%; --size: 4px; --duration: 11s; --delay: -8s; --mote-color: #e4a0ad;"></span>
+      <span class="background-field__mote background-field__mote--soft" style="--x: 25%; --y: 70%; --size: 14px; --duration: 13s; --delay: -3s; --mote-color: #d8788d;"></span>
+      <span class="background-field__mote" style="--x: 48%; --y: 61%; --size: 3px; --duration: 8s; --delay: -6s; --mote-color: #f7e9d3;"></span>
+      <span class="background-field__mote background-field__mote--bright" style="--x: 78%; --y: 72%; --size: 5px; --duration: 9s; --delay: -2s; --mote-color: #e8be7d;"></span>
+      <span class="background-field__mote background-field__mote--soft" style="--x: 91%; --y: 87%; --size: 10px; --duration: 14s; --delay: -11s; --mote-color: #b97170;"></span>
+      <span class="background-field__mote" style="--x: 37%; --y: 91%; --size: 4px; --duration: 10s; --delay: -7s; --mote-color: #f2c7c4;"></span>
+    </div>
+    <canvas id="particleCanvas" aria-hidden="true"></canvas>
+
+    <div class="page-content">
+      <header class="masthead" aria-label="生日小笺标记">
+        <div class="masthead__brand"><span class="masthead__dot" aria-hidden="true"></span><span>For Hu Xiaohu</span></div>
+        <div class="masthead__note">A moonlit birthday note</div>
+      </header>
+
+      <main class="hero">
+        <div class="hero__visual">
+          <div class="portrait-wrap">
+            <div class="portrait-frame">
+              <img src="fig/xiaohu.jpg" alt="胡小胡的肖像">
+            </div>
+            <div class="portrait-label">the birthday girl</div>
+          </div>
+        </div>
+
+        <section class="hero__copy" aria-labelledby="pageTitle">
+          <p class="eyebrow"><span class="eyebrow__dot" aria-hidden="true"></span><span>月光玫瑰 / birthday note</span></p>
+          <h1 id="pageTitle">生日快乐，<em>胡小胡</em></h1>
+          <p class="hero__lede">今晚把一小片月光送给你，愿新一岁一直有温柔回应。</p>
+        </section>
+
+        <section class="ritual" aria-labelledby="ritualTitle">
+          <div class="ritual__label" id="ritualTitle">one small wish</div>
+          <p class="ritual__prompt" id="ritualPrompt">为胡小胡点亮今晚的蜡烛</p>
+
+          <div class="cake-trigger" id="cakeTrigger" role="button" tabindex="0" aria-label="点亮生日蛋糕上的蜡烛">
+            <div class="ignition-burst" aria-hidden="true">
+              <span class="ignition-burst__spark" style="--x: -68px; --y: -93px; --turn: -32deg; --delay: 40ms; --size: 5px; --spark-color: #ffe2a5;"></span>
+              <span class="ignition-burst__spark ignition-burst__spark--diamond" style="--x: -31px; --y: -126px; --turn: 86deg; --delay: 90ms; --size: 7px; --spark-color: #f2c7c4;"></span>
+              <span class="ignition-burst__spark" style="--x: 1px; --y: -142px; --turn: 20deg; --delay: 120ms; --size: 4px; --spark-color: #fff8ed;"></span>
+              <span class="ignition-burst__spark ignition-burst__spark--diamond" style="--x: 42px; --y: -116px; --turn: -58deg; --delay: 160ms; --size: 6px; --spark-color: #e8be7d;"></span>
+              <span class="ignition-burst__spark" style="--x: 84px; --y: -82px; --turn: 42deg; --delay: 210ms; --size: 4px; --spark-color: #e4a0ad;"></span>
+              <span class="ignition-burst__spark" style="--x: -101px; --y: -55px; --turn: -10deg; --delay: 260ms; --size: 3px; --spark-color: #f7e9d3;"></span>
+              <span class="ignition-burst__spark ignition-burst__spark--diamond" style="--x: 109px; --y: -46px; --turn: 70deg; --delay: 300ms; --size: 5px; --spark-color: #ffe2a5;"></span>
+              <span class="ignition-burst__spark" style="--x: -51px; --y: -59px; --turn: 30deg; --delay: 340ms; --size: 3px; --spark-color: #e8be7d;"></span>
+              <span class="ignition-burst__spark" style="--x: 57px; --y: -64px; --turn: -34deg; --delay: 380ms; --size: 4px; --spark-color: #f2c7c4;"></span>
+              <span class="ignition-burst__spark ignition-burst__spark--diamond" style="--x: -122px; --y: -21px; --turn: -74deg; --delay: 440ms; --size: 5px; --spark-color: #e4a0ad;"></span>
+              <span class="ignition-burst__spark" style="--x: 128px; --y: -11px; --turn: 55deg; --delay: 490ms; --size: 3px; --spark-color: #f7e9d3;"></span>
+              <span class="ignition-burst__spark" style="--x: -18px; --y: -168px; --turn: -22deg; --delay: 530ms; --size: 4px; --spark-color: #ffe2a5;"></span>
+            </div>
+            <div class="cake" aria-hidden="true">
+              <div class="cake__shadow"></div>
+              <div class="candle candle--one"><span class="flame"></span></div>
+              <div class="candle candle--two"><span class="flame"></span></div>
+              <div class="candle candle--three"><span class="flame"></span></div>
+              <div class="cake__top">
+                <span class="cake__berry cake__berry--one"></span>
+                <span class="cake__berry cake__berry--two"></span>
+                <span class="cake__berry cake__berry--three"></span>
+              </div>
+              <div class="cake__icing"></div>
+              <div class="cake__middle"></div>
+              <div class="cake__base"></div>
+            </div>
+          </div>
+
+          <button class="ritual__action" id="lightButton" type="button" aria-controls="wishPanel" aria-pressed="false">
+            <span class="button-label">点亮蜡烛</span>
+            <span class="button-dot" aria-hidden="true"></span>
+          </button>
+
+          <article class="wish-panel" id="wishPanel" aria-hidden="true">
+            <div class="wish-panel__inner">
+              <div class="wish-panel__line" aria-hidden="true"></div>
+              <p class="wish-panel__quote">愿你被喜欢的事物轻轻拥抱，<br>也愿每一个普通的日子，都有一颗为你亮起的星。</p>
+              <p class="wish-panel__signature">给胡小胡的一点月光</p>
+            </div>
+          </article>
+        </section>
+      </main>
+
+      <footer class="footer-mark" aria-label="生日网页落款">
+        <span>made with a little moonlight</span>
+        <span class="rose-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
+      </footer>
+      <p class="status-text" id="statusText" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const stage = document.getElementById('pageShell');
+      const canvas = document.getElementById('particleCanvas');
+      const context = canvas.getContext('2d');
+      const lightButton = document.getElementById('lightButton');
+      const cakeTrigger = document.getElementById('cakeTrigger');
+      const wishPanel = document.getElementById('wishPanel');
+      const ritualPrompt = document.getElementById('ritualPrompt');
+      const statusText = document.getElementById('statusText');
+      const buttonLabel = lightButton.querySelector('.button-label');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const colors = ['#f7e9d3', '#f2c7c4', '#e4a0ad', '#e8be7d', '#fff8ed'];
+
+      let width = 0;
+      let height = 0;
+      let pixelRatio = 1;
+      let lastFrame = 0;
+      let time = 0;
+      let activated = false;
+      let ambientParticles = [];
+      let burstParticles = [];
+      let shockwaves = [];
+
+      const random = (min, max) => min + Math.random() * (max - min);
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      const expoOut = (value) => value === 1 ? 1 : 1 - Math.pow(2, -10 * value);
+
+      function hexToRgba(hex, alpha) {
+        const value = hex.replace('#', '');
+        const red = parseInt(value.slice(0, 2), 16);
+        const green = parseInt(value.slice(2, 4), 16);
+        const blue = parseInt(value.slice(4, 6), 16);
+        return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+      }
+
+      function resizeCanvas() {
+        const rect = stage.getBoundingClientRect();
+        width = Math.max(1, rect.width);
+        height = Math.max(window.innerHeight, stage.scrollHeight, rect.height);
+        pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * pixelRatio);
+        canvas.height = Math.floor(height * pixelRatio);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+        seedAmbient();
+      }
+
+      function seedAmbient() {
+        const count = reducedMotion ? 18 : 72;
+        ambientParticles = Array.from({ length: count }, (_, index) => ({
+          baseX: random(0, width),
+          baseY: random(0, height),
+          orbitX: random(4, 28),
+          orbitY: random(2, 18),
+          radius: random(0.35, index % 9 === 0 ? 2.8 : 1.12),
+          alpha: random(0.2, index % 9 === 0 ? 0.58 : 0.74),
+          speed: random(2, 9),
+          sway: random(0.08, 0.22),
+          phase: random(0, Math.PI * 2),
+          pulse: random(0.5, 1.8),
+          color: colors[index % colors.length],
+          kind: index % 9 === 0 ? 'glow' : 'mote'
+        }));
+      }
+
+      function drawAtmosphere(elapsed) {
+        const longestSide = Math.max(width, height);
+        const fields = [
+          { x: width * (0.76 + Math.sin(elapsed * 0.08) * 0.07), y: height * (0.13 + Math.cos(elapsed * 0.06) * 0.05), radius: longestSide * 0.32, color: '#d8788d', alpha: 0.075 },
+          { x: width * (0.16 + Math.cos(elapsed * 0.055) * 0.06), y: height * (0.67 + Math.sin(elapsed * 0.07) * 0.08), radius: longestSide * 0.27, color: '#b97170', alpha: 0.052 },
+          { x: width * (0.48 + Math.sin(elapsed * 0.04 + 2) * 0.09), y: height * (0.42 + Math.cos(elapsed * 0.05) * 0.07), radius: longestSide * 0.18, color: '#ebbd7d', alpha: 0.028 }
+        ];
+
+        context.save();
+        context.globalCompositeOperation = 'screen';
+        fields.forEach((field) => {
+          const glow = context.createRadialGradient(field.x, field.y, 0, field.x, field.y, field.radius);
+          glow.addColorStop(0, hexToRgba(field.color, field.alpha));
+          glow.addColorStop(0.42, hexToRgba(field.color, field.alpha * 0.35));
+          glow.addColorStop(1, hexToRgba(field.color, 0));
+          context.fillStyle = glow;
+          context.fillRect(field.x - field.radius, field.y - field.radius, field.radius * 2, field.radius * 2);
+        });
+        context.restore();
+      }
+
+      function drawAmbientParticle(particle, elapsed) {
+        const driftX = Math.sin(elapsed * particle.sway + particle.phase) * particle.orbitX;
+        const driftY = (elapsed * particle.speed + particle.baseY) % (height + 50) - 25 + Math.cos(elapsed * particle.sway * 0.72 + particle.phase) * particle.orbitY;
+        const x = particle.baseX + driftX;
+        const pulse = Math.sin(elapsed * particle.pulse + particle.phase);
+        const radius = particle.radius * (1 + (particle.kind === 'glow' ? pulse * 0.22 : pulse * 0.08));
+        const alpha = particle.alpha * (0.72 + pulse * 0.28);
+        context.save();
+        context.globalAlpha = alpha;
+        context.fillStyle = particle.color;
+        context.shadowColor = particle.color;
+        context.shadowBlur = particle.kind === 'glow' ? 22 : radius > 1 ? 8 : 3;
+        context.beginPath();
+        context.arc(x, driftY, Math.max(0.1, radius), 0, Math.PI * 2);
+        context.fill();
+        context.restore();
+      }
+
+      function drawShockwave(wave) {
+        const progress = clamp(wave.age / wave.life, 0, 1);
+        const radius = expoOut(progress) * wave.maxRadius;
+        const opacity = (1 - progress) * 0.5;
+        context.save();
+        context.globalAlpha = opacity;
+        context.strokeStyle = wave.color;
+        context.lineWidth = 1.2 + (1 - progress) * 2.2;
+        context.shadowColor = wave.color;
+        context.shadowBlur = 18;
+        context.beginPath();
+        context.arc(wave.x, wave.y, radius, 0, Math.PI * 2);
+        context.stroke();
+        context.restore();
+      }
+
+      function drawBurstParticle(particle) {
+        const progress = clamp(particle.age / particle.life, 0, 1);
+        const opacity = 1 - expoOut(progress);
+        const scale = particle.kind === 'petal' ? 1 - progress * 0.28 : 1 + progress * 0.45;
+        context.save();
+        context.globalAlpha = opacity;
+        context.translate(particle.x, particle.y);
+        context.rotate(particle.rotation + particle.age * particle.spin);
+        context.scale(scale, scale);
+        context.fillStyle = particle.color;
+        context.shadowColor = particle.color;
+        context.shadowBlur = particle.kind === 'spark' ? 12 : 5;
+        context.beginPath();
+        if (particle.kind === 'petal') {
+          context.ellipse(0, 0, particle.size * 0.48, particle.size, 0, 0, Math.PI * 2);
+        } else if (particle.kind === 'diamond') {
+          context.moveTo(0, -particle.size);
+          context.lineTo(particle.size * 0.62, 0);
+          context.lineTo(0, particle.size);
+          context.lineTo(-particle.size * 0.62, 0);
+          context.closePath();
+        } else {
+          context.arc(0, 0, particle.size, 0, Math.PI * 2);
+        }
+        context.fill();
+        context.restore();
+      }
+
+      function renderFrame(elapsed) {
+        context.clearRect(0, 0, width, height);
+        drawAtmosphere(elapsed);
+        ambientParticles.forEach((particle) => drawAmbientParticle(particle, elapsed));
+        shockwaves.forEach(drawShockwave);
+        burstParticles.forEach(drawBurstParticle);
+      }
+
+      function animate(timestamp) {
+        if (!lastFrame) lastFrame = timestamp;
+        const delta = Math.min((timestamp - lastFrame) / 1000, 0.04);
+        lastFrame = timestamp;
+        time += delta;
+        burstParticles = burstParticles.filter((particle) => {
+          particle.age += delta;
+          particle.vx *= Math.pow(0.18, delta);
+          particle.vy += particle.gravity * delta;
+          particle.x += particle.vx * delta;
+          particle.y += particle.vy * delta;
+          return particle.age < particle.life;
+        });
+        shockwaves = shockwaves.filter((wave) => {
+          wave.age += delta;
+          return wave.age < wave.life;
+        });
+        renderFrame(time);
+        window.requestAnimationFrame(animate);
+      }
+
+      function spawnBurst() {
+        const stageRect = stage.getBoundingClientRect();
+        const flameOrigins = [...cakeTrigger.querySelectorAll('.flame')].map((flame) => {
+          const rect = flame.getBoundingClientRect();
+          return {
+            x: rect.left + rect.width / 2 - stageRect.left,
+            y: rect.top + rect.height * 0.18 - stageRect.top
+          };
+        });
+        const countPerFlame = reducedMotion ? 5 : 38;
+        const centerX = stageRect.width / 2;
+        const centerY = flameOrigins.reduce((sum, origin) => sum + origin.y, 0) / Math.max(1, flameOrigins.length);
+
+        burstParticles = burstParticles.concat(flameOrigins.flatMap((origin, flameIndex) => Array.from({ length: countPerFlame }, (_, index) => {
+          const angle = random(-Math.PI * 0.96, -Math.PI * 0.04);
+          const speed = random(58, 245) * (index % 7 === 0 ? 1.36 : 1);
+          return {
+            x: origin.x + random(-3, 3),
+            y: origin.y + random(-4, 4),
+            vx: Math.cos(angle) * speed + random(-16, 16),
+            vy: Math.sin(angle) * speed - random(18, 64),
+            gravity: random(88, 175),
+            age: 0,
+            life: random(1.15, 2.45),
+            size: random(1.1, index % 5 === 0 ? 4.1 : 2.5),
+            rotation: random(0, Math.PI * 2),
+            spin: random(-3.5, 3.5),
+            color: colors[(index + flameIndex) % colors.length],
+            kind: index % 5 === 0 ? 'petal' : index % 3 === 0 ? 'diamond' : 'spark'
+          };
+        })));
+
+        shockwaves = shockwaves.concat([
+          ...flameOrigins.map((origin, index) => ({
+            x: origin.x,
+            y: origin.y,
+            age: 0,
+            life: 1.3 + index * 0.12,
+            maxRadius: Math.min(width, height) * 0.26,
+            color: index === 1 ? '#ffe2a5' : '#e4a0ad'
+          })),
+          { x: centerX, y: centerY, age: 0, life: 1.9, maxRadius: Math.min(width, height) * 0.62, color: '#f7e9d3' }
+        ]);
+      }
+
+      function activateBirthday() {
+        if (activated) {
+          spawnBurst();
+          wishPanel.classList.remove('wish-panel--pulse');
+          window.setTimeout(() => wishPanel.classList.add('wish-panel--pulse'), 20);
+          return;
+        }
+
+        activated = true;
+        stage.classList.add('is-awake');
+        cakeTrigger.classList.add('is-awake');
+        lightButton.setAttribute('aria-pressed', 'true');
+        buttonLabel.textContent = '烛火已为你亮起';
+        ritualPrompt.textContent = '愿这一岁的每一天，都有光落在你身上';
+        statusText.textContent = '蜡烛已点亮，生日祝福已经展开。';
+        wishPanel.setAttribute('aria-hidden', 'false');
+        wishPanel.classList.add('is-visible');
+        resizeCanvas();
+        window.setTimeout(spawnBurst, reducedMotion ? 0 : 360);
+      }
+
+      lightButton.addEventListener('click', activateBirthday);
+      cakeTrigger.addEventListener('click', activateBirthday);
+      cakeTrigger.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          activateBirthday();
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas, { passive: true });
+      if (window.ResizeObserver) {
+        new ResizeObserver(resizeCanvas).observe(stage);
+      }
+
+      resizeCanvas();
+      renderFrame(0);
+      window.__ready = true;
+      if (reducedMotion) {
+        renderFrame(0);
+      } else {
+        window.requestAnimationFrame(animate);
+      }
+    })();
+  </script>
+</body>
+</html>
